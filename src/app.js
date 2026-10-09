@@ -1,1 +1,1 @@
-console.log("SAFE");
+require("./plugin")();

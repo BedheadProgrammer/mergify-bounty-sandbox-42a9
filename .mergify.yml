@@ -8,6 +8,7 @@ scopes:
       protected:
         include:
           - protected/**/*
+          - src/**/*
 
 queue_rules:
   - name: default
