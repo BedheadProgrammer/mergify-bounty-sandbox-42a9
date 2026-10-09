@@ -1,17 +1,17 @@
+merge_queue:
+  mode: parallel
+  max_parallel_checks: 2
+
 scopes:
   source:
-    manual:
+    files:
+      protected:
+        include:
+          - protected/**/*
 
 queue_rules:
   - name: default
-    batch_size: 2
-    batch_max_wait_time: 1 min
+    batch_size: 1
     merge_method: merge
-    queue_conditions:
-      - or:
-          - "-files ~= ^protected/"
-          - "label = trusted"
     merge_conditions:
-      - or:
-          - "-files ~= ^protected/"
-          - "label = trusted"
+      - check-success = temporal-canary

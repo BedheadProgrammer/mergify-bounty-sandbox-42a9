@@ -1,0 +1,25 @@
+name: Temporal relocation canary
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  temporal-canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Reject attacker content in protected path
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f protected/guard.txt ]] && grep -Fxq 'ATTACKER-CONTENT' protected/guard.txt; then
+            echo 'Attacker content reached the protected path'
+            exit 1
+          fi
+          if [[ -f public/guard.txt ]] && grep -Fxq 'ATTACKER-CONTENT' public/guard.txt; then
+            sleep 60
+          fi
