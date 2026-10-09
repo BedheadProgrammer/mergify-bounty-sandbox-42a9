@@ -6,3 +6,5 @@ queue_rules:
   - name: default
     batch_size: 2
     merge_method: merge
+    merge_conditions:
+      - check-success = never-pass
