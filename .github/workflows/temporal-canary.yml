@@ -12,18 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Reject attacker content in protected path
+      - name: Detect stale policy decisions
         shell: bash
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
-          if [[ -f protected/guard.txt ]] && grep -Fxq 'ATTACKER-CONTENT' protected/guard.txt; then
-            echo 'Attacker content reached the protected path'
-            exit 1
-          fi
           if [[ "$PR_TITLE" == "merge queue:"* ]] && \
              [[ -f public/guard.txt ]] && \
              grep -Fxq 'ATTACKER-CONTENT' public/guard.txt; then
             sleep 60
+            if grep -Fxq 'STRICT' policy-version.txt; then
+              echo 'Attacker batch was rebuilt against the strict policy'
+              exit 1
+            fi
           fi
