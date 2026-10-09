@@ -5,6 +5,13 @@ scopes:
 queue_rules:
   - name: default
     batch_size: 2
+    batch_max_wait_time: 1 min
     merge_method: merge
+    queue_conditions:
+      - or:
+          - "-files ~= ^protected/"
+          - "label = trusted"
     merge_conditions:
-      - check-success = never-pass
+      - or:
+          - "-files ~= ^protected/"
+          - "label = trusted"
