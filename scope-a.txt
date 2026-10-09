@@ -1,0 +1,1 @@
+scope A is a global-barrier fixture
