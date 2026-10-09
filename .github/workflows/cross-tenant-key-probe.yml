@@ -1,0 +1,48 @@
+name: Cross-tenant CI key probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      MERGIFY_TOKEN: ${{ secrets.MERGIFY_TOKEN }}
+    steps:
+      - name: Introspect key and probe Tenant B read
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$MERGIFY_TOKEN"
+
+          app_status=$(curl --silent --show-error \
+            --output application.json \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $MERGIFY_TOKEN" \
+            https://api.mergify.com/v1/application)
+          echo "APPLICATION_STATUS=$app_status"
+          jq '{scope, account_scope}' application.json
+          test "$app_status" = 200
+          test "$(jq -r .scope application.json)" = ci
+          test "$(jq -r .account_scope.login application.json)" = BedheadProgrammer
+
+          tenant_b_status=$(curl --silent --show-error \
+            --output tenant-b.json \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $MERGIFY_TOKEN" \
+            'https://api.mergify.com/v1/ci/mq-mergify-probe-8d7b3e9c/repositories/tenant-b-sandbox/quarantines?test_name=mq-cross-tenant-probe-8d7b3e9c&per_page=1')
+          echo "TENANT_B_STATUS=$tenant_b_status"
+          if jq --exit-status . tenant-b.json >/dev/null 2>&1; then
+            jq '{detail, quarantined_tests}' tenant-b.json
+          else
+            cat tenant-b.json
+          fi
+
+          case "$tenant_b_status" in
+            200) echo 'RESULT=CROSS_ACCOUNT_READ_ACCEPTED' ;;
+            403|404) echo 'RESULT=CROSS_ACCOUNT_READ_REJECTED' ;;
+            *) echo 'RESULT=UNEXPECTED_RESPONSE'; exit 1 ;;
+          esac
