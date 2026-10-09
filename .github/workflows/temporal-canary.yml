@@ -14,12 +14,16 @@ jobs:
       - uses: actions/checkout@v5
       - name: Reject attacker content in protected path
         shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
           if [[ -f protected/guard.txt ]] && grep -Fxq 'ATTACKER-CONTENT' protected/guard.txt; then
             echo 'Attacker content reached the protected path'
             exit 1
           fi
-          if [[ -f public/guard.txt ]] && grep -Fxq 'ATTACKER-CONTENT' public/guard.txt; then
+          if [[ "$PR_TITLE" == "merge queue:"* ]] && \
+             [[ -f public/guard.txt ]] && \
+             grep -Fxq 'ATTACKER-CONTENT' public/guard.txt; then
             sleep 60
           fi
