@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Introspect key and probe Tenant B read
+      - name: Introspect key and probe tenant and scope boundaries
         shell: bash
         run: |
           set -euo pipefail
@@ -54,6 +54,30 @@ jobs:
           esac
           echo "RESULT=$result"
 
+          freeze_status=$(curl --silent --show-error \
+            --output freeze.json \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $MERGIFY_TOKEN" \
+            'https://api.mergify.com/v1/repos/BedheadProgrammer/mergify-bounty-sandbox-42a9/scheduled_freeze')
+          queue_status=$(curl --silent --show-error \
+            --output queue.json \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $MERGIFY_TOKEN" \
+            'https://api.mergify.com/v1/repos/BedheadProgrammer/mergify-bounty-sandbox-42a9/merge-queue/status')
+          pause_status=$(curl --silent --show-error \
+            --output pause.json \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $MERGIFY_TOKEN" \
+            'https://api.mergify.com/v1/repos/BedheadProgrammer/mergify-bounty-sandbox-42a9/merge-queue/pause')
+          echo "ADMIN_FREEZE_STATUS=$freeze_status"
+          echo "ADMIN_QUEUE_STATUS=$queue_status"
+          echo "ADMIN_PAUSE_STATUS=$pause_status"
+          case "$freeze_status:$queue_status:$pause_status" in
+            403:403:403) scope_result=ADMIN_ROUTES_REJECTED ;;
+            *) scope_result=ADMIN_ROUTE_SCOPE_BYPASS ;;
+          esac
+          echo "SCOPE_RESULT=$scope_result"
+
           {
             echo "APPLICATION_STATUS=$app_status"
             jq -c '{scope, account_scope}' application.json
@@ -64,6 +88,13 @@ jobs:
               cat tenant-b.json
             fi
             echo "RESULT=$result"
+            echo "ADMIN_FREEZE_STATUS=$freeze_status"
+            jq -c '{detail}' freeze.json
+            echo "ADMIN_QUEUE_STATUS=$queue_status"
+            jq -c '{detail}' queue.json
+            echo "ADMIN_PAUSE_STATUS=$pause_status"
+            jq -c '{detail}' pause.json
+            echo "SCOPE_RESULT=$scope_result"
           } > cross-tenant-probe-result.txt
 
           git config user.name github-actions
@@ -74,3 +105,4 @@ jobs:
           git push --force origin HEAD:refs/heads/cross-tenant-probe-result
 
           test "$result" != UNEXPECTED_RESPONSE
+          test "$scope_result" != ADMIN_ROUTE_SCOPE_BYPASS
