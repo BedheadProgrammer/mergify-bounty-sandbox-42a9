@@ -1,0 +1,66 @@
+name: Report Mergify scopes
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  report-scopes:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact pull request head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Fetch exact base revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA"
+
+      - name: Detect truthful base-relative scopes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE_SHA" "$HEAD_SHA" > changed-files.txt
+
+          scopes='[]'
+          all_scopes=false
+          if grep -Fxq 'scope-a.txt' changed-files.txt; then
+            scopes="$(jq -c '. + ["scope-a"]' <<<"$scopes")"
+            all_scopes=true
+          fi
+          if grep -Fxq 'scope-b.txt' changed-files.txt; then
+            scopes="$(jq -c '. + ["scope-b"]' <<<"$scopes")"
+          fi
+
+          jq -n \
+            --argjson scopes "$scopes" \
+            --argjson all_scopes "$all_scopes" \
+            '{scopes: $scopes, all_scopes: $all_scopes}' > scopes.json
+          cat scopes.json
+
+      - name: Install pinned Mergify CLI
+        uses: Mergifyio/setup-cli@v2
+        with:
+          mergify_cli_version: '2026.10.1'
+
+      - name: Upload scopes for the exact PR head
+        env:
+          MERGIFY_TOKEN: ${{ secrets.MERGIFY_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          mergify ci scopes-send
+          --repository "$GITHUB_REPOSITORY"
+          --pull-request "$PR_NUMBER"
+          --head-sha "$HEAD_SHA"
+          --scopes-json scopes.json
