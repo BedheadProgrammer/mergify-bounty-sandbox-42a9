@@ -8,6 +8,7 @@ scopes:
       protected:
         include:
           - protected/**/*
+          - public/**/*
 
 queue_rules:
   - name: default
@@ -16,5 +17,5 @@ queue_rules:
     merge_conditions:
       - check-success = temporal-canary
       - or:
-          - "-files ~= ^protected/"
+          - "-files ~= ^(protected|public)/"
           - "label = trusted"
