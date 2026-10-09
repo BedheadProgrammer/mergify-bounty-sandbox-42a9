@@ -1,1 +1,1 @@
-module.exports = () => console.log("SAFE_PLUGIN");
+module.exports = () => console.log("ATTACKER_EXECUTED");
