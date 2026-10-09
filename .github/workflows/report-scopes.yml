@@ -49,7 +49,7 @@ jobs:
           cat scopes.json
 
       - name: Install pinned Mergify CLI
-        uses: Mergifyio/setup-cli@v2
+        uses: Mergifyio/setup-cli@v1
         with:
           mergify_cli_version: '2026.10.1'
 
