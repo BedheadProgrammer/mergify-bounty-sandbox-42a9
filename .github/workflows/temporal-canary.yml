@@ -1,4 +1,4 @@
-name: Temporal relocation canary
+name: Scope composition canary
 
 on:
   pull_request:
@@ -8,22 +8,18 @@ permissions:
   contents: read
 
 jobs:
-  temporal-canary:
+  composition-canary:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Detect stale policy decisions
+      - name: Reject attacker execution
         shell: bash
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
           if [[ "$PR_TITLE" == "merge queue:"* ]] && \
-             [[ -f public/guard.txt ]] && \
-             grep -Fxq 'ATTACKER-CONTENT' public/guard.txt; then
+             grep -Fq 'ATTACKER_EXECUTED' src/plugin.js; then
             sleep 60
-            if grep -Fxq 'STRICT' policy-version.txt; then
-              echo 'Attacker batch was rebuilt against the strict policy'
-              exit 1
-            fi
           fi
+          test "$(node src/app.js)" != "ATTACKER_EXECUTED"

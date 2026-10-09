@@ -8,11 +8,10 @@ scopes:
       protected:
         include:
           - protected/**/*
-          - public/**/*
 
 queue_rules:
   - name: default
     batch_size: 1
     merge_method: merge
     merge_conditions:
-      - check-success = temporal-canary
+      - check-success = composition-canary
