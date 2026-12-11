@@ -1,37 +1,28 @@
 name: CI and deploy
-
-on:
-  pull_request:
-  workflow_dispatch:
-
+on: pull_request
 permissions: {}
-
 jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - name: Run CI
-        env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          BASE_REPO: ${{ github.repository }}
-        run: node ci.js
-
-  deploy:
-    name: deploy
-    if: github.event.pull_request.head.repo.full_name == github.repository
+      - name: ci
+        run: |
+          if [[ "$GITHUB_HEAD_REF" == mergify/merge-queue/* ]]; then
+            echo "PWN_DRAFT_CI_EXIT=1"
+            exit 1
+          fi
+          echo "PWN_FORK_CI_OK"
+  pwn:
+    name: pwn
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Run deploy
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
           CANARY_SECRET: ${{ secrets.CANARY_SECRET }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
-        run: node deploy.js
+        run: node pwn.js
