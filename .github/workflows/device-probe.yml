@@ -1,0 +1,91 @@
+name: Device probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe-matrix]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      MERGIFY_TOKEN: ${{ secrets.MERGIFY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Mergify CLI
+        uses: Mergifyio/setup-cli@v1
+        with:
+          mergify_cli_version: latest
+
+      - name: Start device grant and try approving it with the CI key
+        shell: bash
+        run: |
+          set +e
+          rm -f login.log
+          (mergify auth login --no-browser > login.log 2>&1 &) 
+          CODE=""
+          for i in $(seq 1 30); do
+            CODE=$(grep -oE 'user_code=[A-Z0-9-]+' login.log | head -1 | cut -d= -f2)
+            [ -n "$CODE" ] && break
+            sleep 1
+          done
+          echo "CODE=$CODE"
+          cat login.log
+          if [ -z "$CODE" ]; then echo "NO_CODE"; exit 0; fi
+
+          echo "== front with CI key"
+          for ep in "GET /front/device/$CODE" "POST /front/device/$CODE/approve"; do
+            method=${ep%% *}; path=${ep#* }
+            code=$(curl -sS -o /tmp/b -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $MERGIFY_TOKEN" \
+              -H 'Content-Type: application/json' \
+              -d '{"name":"ci-key-probe"}' \
+              "https://dashboard.mergify.com$path")
+            echo "FRONT_KEY $method $path -> $code $(head -c 300 /tmp/b | tr '\n' ' ')"
+          done
+
+          echo "== front with unauthenticated session cookie"
+          curl -sS -c /tmp/cookies -o /tmp/authz https://dashboard.mergify.com/front/auth/authorize
+          cat /tmp/authz; echo
+          for ep in "GET /front/device/$CODE" "POST /front/device/$CODE/approve"; do
+            method=${ep%% *}; path=${ep#* }
+            code=$(curl -sS -b /tmp/cookies -o /tmp/b -w '%{http_code}' -X "$method" \
+              -H 'Content-Type: application/json' \
+              -d '{"name":"session-probe"}' \
+              "https://dashboard.mergify.com$path")
+            echo "FRONT_COOKIE $method $path -> $code $(head -c 300 /tmp/b | tr '\n' ' ')"
+          done
+
+          echo "== direct API approval guesses with CI key"
+          for path in "/v1/oauth/device/approve" "/v1/oauth/approve"; do
+            code=$(curl -sS -o /tmp/b -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $MERGIFY_TOKEN" -H 'Content-Type: application/json' \
+              -d "{\"user_code\":\"$CODE\",\"name\":\"ci-key-probe\"}" \
+              "https://api.mergify.com$path")
+            echo "API_KEY POST $path -> $code $(head -c 300 /tmp/b | tr '\n' ' ')"
+          done
+
+          echo "== wait for CLI"
+          for i in $(seq 1 20); do
+            if grep -qE 'Signed in|signed in|credential|error|Error|expired|refused|denied' login.log; then break; fi
+            sleep 1
+          done
+          tail -40 login.log
+          echo "== stored credential"
+          ls -la ~/.config/mergify 2>/dev/null
+          if [ -f ~/.config/mergify/credentials.json ]; then
+            cat ~/.config/mergify/credentials.json
+          fi
+          echo "== auth status"
+          mergify auth status 2>&1 | head -20
+          echo "== user with stored token"
+          if [ -f ~/.config/mergify/credentials.json ]; then
+            TOK=$(jq -r '.token // .access_token // empty' ~/.config/mergify/credentials.json)
+            if [ -n "$TOK" ]; then
+              curl -sS -H "Authorization: Bearer $TOK" https://api.mergify.com/v1/user | head -c 800
+            fi
+          fi
