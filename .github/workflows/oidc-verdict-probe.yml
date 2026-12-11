@@ -21,13 +21,13 @@ jobs:
           A=https://api.mergify.com/v1/ci/BedheadProgrammer/repositories/mergify-bounty-sandbox-42a9
           B=https://api.mergify.com/v1/ci/mq-mergify-probe-moved-20261101/repositories/tenant-b-sandbox
           echo "--- control same-sha verdict"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk 1111111111111111 "$GITHUB_SHA" fp-control)" "$A/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk "$(openssl rand -hex 8)" "$GITHUB_SHA" fp-control)" "$A/test-session-verdicts"
           echo "--- other-sha verdict"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk 2222222222222222 0000000000000000000000000000000000000000 fp-other)" "$A/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk "$(openssl rand -hex 8)" 0000000000000000000000000000000000000000 fp-other)" "$A/test-session-verdicts"
           echo "--- other-sha2 verdict"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk 3333333333333333 deadbeefdeadbeefdeadbeefdeadbeefdeadbeef fp-other2)" "$A/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk "$(openssl rand -hex 8)" deadbeefdeadbeefdeadbeefdeadbeefdeadbeef fp-other2)" "$A/test-session-verdicts"
           echo "--- cross-repo verdict"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk 4444444444444444 "$GITHUB_SHA" fp-cross)" "$B/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$(mk "$(openssl rand -hex 8)" "$GITHUB_SHA" fp-cross)" "$B/test-session-verdicts"
           echo "--- test runs same head_sha"
           req -H "Authorization: Bearer $MT" "$A/tests/runs?head_sha=$GITHUB_SHA"
           echo "--- test runs other head_sha"
