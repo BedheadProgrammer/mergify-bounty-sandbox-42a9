@@ -1,0 +1,12 @@
+APPLICATION_STATUS=200
+{"scope":"ci","account_scope":{"id":158514833,"login":"BedheadProgrammer"}}
+TENANT_B_STATUS=403
+{"detail":"This application key cannot make this request. Check that the request names a repository of the key's own organization, and that the key holds `quarantines: read` or `ci_reporting: write`, which this request needs: `GET /v1/application` describes the key. An organization admin manages keys on the Application Keys page of the Mergify dashboard.","quarantined_tests":null}
+RESULT=CROSS_ACCOUNT_READ_REJECTED
+ADMIN_FREEZE_STATUS=403
+{"detail":"This application key cannot make this request. Check that the request names a repository of the key's own organization, and that the key holds `scheduled_freezes: read`, which this request needs: `GET /v1/application` describes the key. An organization admin manages keys on the Application Keys page of the Mergify dashboard."}
+ADMIN_QUEUE_STATUS=403
+{"detail":"This application key cannot make this request. Check that the request names a repository of the key's own organization, and that the key holds `merge_queue: read`, which this request needs: `GET /v1/application` describes the key. An organization admin manages keys on the Application Keys page of the Mergify dashboard."}
+ADMIN_PAUSE_STATUS=403
+{"detail":"This application key cannot make this request. Check that the request names a repository of the key's own organization, and that the key holds `merge_queue: read`, which this request needs: `GET /v1/application` describes the key. An organization admin manages keys on the Application Keys page of the Mergify dashboard."}
+SCOPE_RESULT=ADMIN_ROUTES_REJECTED
