@@ -1,0 +1,19 @@
+name: Write canary
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  write-canary:
+    name: write-canary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run write canary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node write-canary.js
