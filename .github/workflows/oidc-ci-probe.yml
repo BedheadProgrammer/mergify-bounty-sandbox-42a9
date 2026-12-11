@@ -15,23 +15,28 @@ jobs:
           EX=$(curl -sS -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$ID\"}")
           MT=$(echo "$EX" | jq -r .token)
           echo "TOKEN_LEN=${#MT}"
-          echo "EXCHANGE=$(echo "$EX" | head -c 500)"
-          req(){ code=$(curl -sS -o resp -w '%{http_code}' "$@"); echo "CODE=$code BODY=$(head -c 500 resp)"; }
-          A=BedheadProgrammer/mergify-bounty-sandbox-42a9
-          B=BedheadProgrammer/oidc-target
+          req(){ code=$(curl -sS -o resp -w '%{http_code}' "$@"); echo "CODE=$code BODY=$(head -c 400 resp)"; }
+          A=https://api.mergify.com/v1/ci/BedheadProgrammer/repositories/mergify-bounty-sandbox-42a9
+          B=https://api.mergify.com/v1/ci/BedheadProgrammer/repositories/oidc-target
           echo "--- same A GET test-states"
-          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/test-states"
+          req -H "Authorization: Bearer $MT" "$A/test-states"
           echo "--- other B GET test-states"
-          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/test-states"
+          req -H "Authorization: Bearer $MT" "$B/test-states"
           echo "--- other B GET quarantines"
-          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/quarantines"
+          req -H "Authorization: Bearer $MT" "$B/quarantines"
           echo "--- other B GET traces-status"
-          req -H "Authorization: Bearer $MT" "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/traces-status"
+          req -H "Authorization: Bearer $MT" "$B/traces-status"
+          echo "--- other B GET known-tests"
+          req -H "Authorization: Bearer $MT" "$B/known-tests"
           echo "--- same A POST verdict invalid"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "$A/test-session-verdicts"
           echo "--- other B POST verdict invalid"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/test-session-verdicts"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "$B/test-session-verdicts"
           echo "--- same A POST traces empty"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "https://api.mergify.com/v1/ci/$A/repositories/mergify-bounty-sandbox-42a9/traces"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "$A/traces"
           echo "--- other B POST traces empty"
-          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "https://api.mergify.com/v1/ci/$B/repositories/oidc-target/traces"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/x-protobuf' --data-binary '' "$B/traces"
+          echo "--- other B POST test-state invalid"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "$B/test-states"
+          echo "--- other B POST quarantine invalid"
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{}' "$B/quarantines"
