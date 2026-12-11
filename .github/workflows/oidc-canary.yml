@@ -18,7 +18,7 @@ jobs:
           RESP=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mergify")
           IDTOKEN=$(echo "$RESP" | jq -r .value)
           echo "ID_TOKEN_LEN=${#IDTOKEN}"
-          EX=$(curl -sS -w '\nHTTP=%{http_code}' -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"token\":\"$IDTOKEN\"}")
+          EX=$(curl -sS -w '\nHTTP=%{http_code}' -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$IDTOKEN\"}")
           echo "EXCHANGE=$EX"
           MT=$(echo "$EX" | head -n1 | jq -r .token // empty)
           if [ -n "$MT" ]; then
