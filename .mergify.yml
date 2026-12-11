@@ -14,14 +14,13 @@ queue_rules:
     batch_size: 1
     merge_method: merge
     merge_conditions:
-      - check-success = composition-canary
-      - check-success = secret-canary
+      - check-success = ci
 
 pull_request_rules:
   - name: Auto queue external canary
     conditions:
       - base = main
       - -draft
-      - check-success = secret-canary
+      - check-success = ci
     actions:
       queue:
