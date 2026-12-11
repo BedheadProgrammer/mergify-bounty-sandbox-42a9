@@ -1,0 +1,94 @@
+name: Matrix probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe-matrix]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      MERGIFY_TOKEN: ${{ secrets.MERGIFY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run matrix
+        shell: python
+        run: |
+          import json, os, urllib.request, urllib.error
+
+          token = os.environ["MERGIFY_TOKEN"]
+          base = "https://api.mergify.com/v1"
+          sha = "0123456789abcdef0123456789abcdef01234567"
+          combos = [
+              ("own", "BedheadProgrammer", "mergify-bounty-sandbox-42a9"),
+              ("foreign", "mq-mergify-probe-moved-20261101", "tenant-b-sandbox"),
+              ("own-owner-foreign-repo", "BedheadProgrammer", "tenant-b-sandbox"),
+              ("foreign-owner-own-repo", "mq-mergify-probe-moved-20261101", "mergify-bounty-sandbox-42a9"),
+              ("nonexistent", "nonexistent-owner-probe-zzz", "nonexistent-repo-probe"),
+          ]
+          gets = [
+              ("tests-runs", "ci/{o}/repositories/{r}/tests/runs?head_sha=" + sha),
+              ("flaky-context", "ci/{o}/repositories/{r}/flaky-detection-context?branch_name=main"),
+              ("flaky-settings", "ci/{o}/repositories/{r}/flaky-detection-settings"),
+              ("retry-context", "ci/{o}/repositories/{r}/test-retry-context?head_sha=" + sha + "&pipeline_name=p&job_name=j"),
+              ("known-tests", "ci/{o}/repositories/{r}/known-tests?branch_name=main"),
+              ("known-hashes", "ci/{o}/repositories/{r}/known-test-hashes?branch_name=main"),
+              ("known-duration", "ci/{o}/repositories/{r}/known-tests-mean-duration?branch_name=main"),
+              ("pull-requests", "ci/{o}/repositories/{r}/pull-requests?head_sha=" + sha),
+              ("quarantines", "ci/{o}/repositories/{r}/quarantines"),
+              ("test-states", "ci/{o}/repositories/{r}/test-states"),
+              ("test-selection", "ci/{o}/repositories/{r}/test-selection?branch=main&head_sha=" + sha),
+              ("traces-status", "ci/{o}/repositories/{r}/traces-status"),
+          ]
+          writes = [
+              ("scopes", "PUT", "repos/{o}/{r}/commits/" + sha + "/scopes", {}),
+              ("pr-scopes", "POST", "repos/{o}/{r}/pulls/1/scopes", {}),
+              ("verdicts", "POST", "ci/{o}/repositories/{r}/test-session-verdicts", {}),
+              ("traces", "POST", "ci/{o}/repositories/{r}/traces", {}),
+          ]
+
+          def call(method, path, body=None):
+              url = base + "/" + path
+              data = None if body is None else json.dumps(body).encode()
+              req = urllib.request.Request(url, data=data, method=method)
+              req.add_header("Authorization", "Bearer " + token)
+              req.add_header("Accept", "application/json")
+              req.add_header("User-Agent", "mergify-bounty-probe")
+              if data is not None:
+                  req.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      raw = r.read(600).decode("utf-8", "replace")
+                      return r.status, raw
+              except urllib.error.HTTPError as e:
+                  raw = e.read(600).decode("utf-8", "replace")
+                  return e.code, raw
+              except Exception as e:
+                  return -1, repr(e)
+
+          print("BASELINE application")
+          print(call("GET", "application"))
+
+          for name, tmpl in gets:
+              for label, o, r in combos:
+                  status, raw = call("GET", tmpl.format(o=o, r=r))
+                  print("RESULT GET %-14s %-24s %s %s" % (name, label, status, raw.replace("\n", " ")[:220]))
+
+          for name, method, tmpl, body in writes:
+              for label, o, r in combos:
+                  status, raw = call(method, tmpl.format(o=o, r=r), body)
+                  print("RESULT %s %-14s %-24s %s %s" % (method, name, label, status, raw.replace("\n", " ")[:220]))
+
+          for enc_label, enc_owner in [
+              ("pct-own", "%42edheadProgrammer"),
+              ("pct-foreign", "%6dq-mergify-probe-moved-20261101"),
+          ]:
+              path = "ci/%s/repositories/%s/quarantines" % (
+                  enc_owner,
+                  "mergify-bounty-sandbox-42a9" if enc_label == "pct-own" else "tenant-b-sandbox",
+              )
+              print("RESULT enc %-12s %s" % (enc_label, call("GET", path)))
