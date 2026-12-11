@@ -15,3 +15,4 @@ queue_rules:
     merge_method: merge
     merge_conditions:
       - check-success = composition-canary
+      - check-success = secret-canary
