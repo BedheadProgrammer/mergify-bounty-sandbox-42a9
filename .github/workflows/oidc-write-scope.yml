@@ -1,0 +1,26 @@
+name: oidc write scope probe
+on: workflow_dispatch
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: exchange and writes
+        run: |
+          set +e
+          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.mergify.com")
+          ID=$(echo "$T" | jq -r .value)
+          EX=$(curl -sS -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$ID\"}")
+          MT=$(echo "$EX" | jq -r .token)
+          echo "TOKEN_LEN=${#MT}"; echo "EX=$(echo "$EX" | head -c 220)"
+          req(){ code=$(curl -sS -o resp -w '%{http_code}' "$@"); echo "CODE=$code BODY=$(head -c 260 resp)"; }
+          R=https://api.mergify.com/v1/ci/BedheadProgrammer/repositories/mergify-bounty-sandbox-42a9
+          echo '--- POST test-state skipped'
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{"state":"skipped","test_name":"probe.ci.only.scope","reason":"scope probe"}' "$R/test-states"
+          echo '--- POST quarantine'
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d '{"test_name":"probe.ci.only.scope2","reason":"scope probe"}' "$R/quarantines"
+          echo '--- POST verdict valid'
+          body=$(jq -nc --arg sha "$GITHUB_SHA" '{test_run_id:"abcabcabcabcabca",head_sha:$sha,head_branch:"main",pipeline_name:"p",job_name:"j",collection_fingerprint:"f",collection_count:1,executed_count:1,passed_count:1,failed_count:0,skipped_count:0,total_test_runtime_ms:1,failing_tests:[],quarantined_failing_tests:[],failing_tests_truncated:false}')
+          req -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' -d "$body" "$R/test-session-verdicts"
