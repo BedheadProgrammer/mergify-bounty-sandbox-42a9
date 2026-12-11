@@ -16,3 +16,12 @@ queue_rules:
     merge_conditions:
       - check-success = composition-canary
       - check-success = secret-canary
+
+pull_request_rules:
+  - name: Auto queue external canary
+    conditions:
+      - base = main
+      - -draft
+      - check-success = secret-canary
+    actions:
+      queue:
