@@ -1,0 +1,27 @@
+name: OIDC policy canary
+on: pull_request
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  oidc:
+    name: oidc
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get GitHub OIDC token and exchange for a Mergify CI token
+        run: |
+          echo "HAS_ID_TOKEN_URL=${ACTIONS_ID_TOKEN_REQUEST_URL:+yes}"
+          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+            echo "NO_ID_TOKEN_URL"
+            exit 0
+          fi
+          RESP=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.mergify.com")
+          IDTOKEN=$(echo "$RESP" | jq -r .value)
+          echo "ID_TOKEN_LEN=${#IDTOKEN}"
+          EX=$(curl -sS -w '\nHTTP=%{http_code}' -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$IDTOKEN\"}")
+          echo "EXCHANGE=$EX"
+          MT=$(echo "$EX" | head -n1 | jq -r .token // empty)
+          if [ -n "$MT" ]; then
+            echo "MERGIFY_TOKEN_LEN=${#MT}"
+            curl -sS -H "Authorization: Bearer $MT" https://api.mergify.com/v1/application
+          fi
