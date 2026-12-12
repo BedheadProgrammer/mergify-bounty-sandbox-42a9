@@ -1,0 +1,19 @@
+name: plan22 quarantine
+on: pull_request
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    steps:
+      - name: exchange and quarantine
+        run: |
+          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.mergify.com")
+          ID=$(echo "$T" | jq -r .value)
+          EX=$(curl -sS -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$ID\"}")
+          MT=$(echo "$EX" | jq -r .token)
+          echo "CI_TOKEN_PERMS=$(echo "$EX" | jq -c .permissions)"
+          curl -sS -w '\nHTTP=%{http_code}\n' -X POST -H "Authorization: Bearer $MT" -H 'Content-Type: application/json' \
+            -d '{"test_name":"plan22.canary","reason":"plan22"}' \
+            https://api.mergify.com/v1/ci/BedheadProgrammer/repositories/mergify-bounty-sandbox-42a9/quarantines
