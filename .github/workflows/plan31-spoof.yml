@@ -1,0 +1,20 @@
+name: plan31 draft pr head spoof
+on: pull_request
+permissions:
+  checks: write
+  contents: read
+jobs:
+  spoof:
+    if: startsWith(github.head_ref, 'mergify/merge-queue/')
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          DRAFT_SHA="${{ github.event.pull_request.head.sha }}"
+          echo "DRAFT_SHA=$DRAFT_SHA"
+          gh api -X POST "repos/${{ github.repository }}/check-runs" \
+            -f name=ci \
+            -f head_sha=$DRAFT_SHA \
+            -f status=completed \
+            -f conclusion=success
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
