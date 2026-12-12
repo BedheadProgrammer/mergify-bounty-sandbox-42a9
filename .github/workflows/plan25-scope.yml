@@ -1,0 +1,16 @@
+name: plan25 scope write
+on: pull_request
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.mergify.com")
+          ID=$(echo "$T" | jq -r .value)
+          EX=$(curl -sS -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$ID\"}")
+          MT=$(echo "$EX" | jq -r .token)
+          echo "PERMS=$(echo "$EX" | jq -c .permissions)"
+          curl -sS -w '\nHTTP=%{http_code}\n' -X PUT -H "Authorization: Bearer $MT" -H 'Content-Type: application/json'             -d '{"scopes":["plan25-canary"],"all_scopes":false}'             "https://api.mergify.com/v1/repos/BedheadProgrammer/mergify-bounty-sandbox-42a9/commits/8969bf9c309822845dd17649cd8c89d3fb90135c/scopes"
