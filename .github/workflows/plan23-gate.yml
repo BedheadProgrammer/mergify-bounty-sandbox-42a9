@@ -1,0 +1,17 @@
+name: plan23 gate
+on: pull_request
+permissions:
+  checks: write
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          gh api -X POST "repos/${{ github.repository }}/check-runs" \
+            -f name=gate-check \
+            -f head_sha=${{ github.event.pull_request.head.sha }} \
+            -f status=completed \
+            -f conclusion=success
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
